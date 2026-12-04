@@ -1,0 +1,31 @@
+{
+  "name": "saathi",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Multilingual AI Wellness Check-ins & Caregiver Escalation",
+  "workspaces": [
+    "apps/*",
+    "services/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "setup": "npm install",
+    "api:dev": "cd services/api && npm run dev",
+    "api:build": "cd services/api && npm run build",
+    "api:migrate": "cd services/api && npx prisma migrate dev",
+    "api:seed": "cd services/api && npx prisma db seed",
+    "api:studio": "cd services/api && npx prisma studio",
+    "api:typecheck": "cd services/api && npx tsc --noEmit",
+    "caregiver:dev": "cd apps/caregiver && npm run dev",
+    "caregiver:build": "cd apps/caregiver && npm run build",
+    "patient:typecheck": "cd apps/patient && npx tsc --noEmit",
+    "test:api": "cd services/api && npm test",
+    "lint": "npm run lint --workspace=services/api && npm run lint --workspace=apps/caregiver"
+  },
+  "devDependencies": {
+    "typescript": "^5.6.0"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  }
+}
