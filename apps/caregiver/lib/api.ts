@@ -48,14 +48,14 @@ export function getStoredUser(): User | null {
 
 export async function apiRequest<T>(
   path: string,
-  opts: { method?: string; body?: unknown; requireAuth?: boolean } = {}
+  opts: { method?: string; body?: unknown; requireAuth?: boolean; token?: string } = {}
 ): Promise<T> {
-  const { method = "GET", body, requireAuth = true } = opts;
+  const { method = "GET", body, requireAuth = true, token: overrideToken } = opts;
   const headers: Record<string, string> = {
     "Content-Type": "application/json",
   };
   if (requireAuth) {
-    const token = getToken();
+    const token = overrideToken || getToken();
     if (token) headers.Authorization = `Bearer ${token}`;
   }
 
@@ -159,8 +159,65 @@ export const testNotification = () =>
   });
 
 /* ---- Demo ---- */
-export const runDemoScenario = (scenario: string, patientId?: string) =>
+export const runDemoScenario = (scenario: string, patientId?: string, token?: string) =>
   apiRequest<DemoScenarioResult>("/api/v1/demo/scenario", {
     method: "POST",
     body: { scenario, patientId },
+    token,
   });
+
+/* ---- Patient web demo (separate token so caregiver session is not replaced) ---- */
+export async function demoPatientLogin() {
+  return apiRequest<{
+    user: User;
+    tokens: { accessToken: string; refreshToken: string };
+  }>("/api/v1/auth/login", {
+    method: "POST",
+    body: { email: "meera@example.com", password: "Saathi@123" },
+    requireAuth: false,
+  });
+}
+
+export const patientRequest = <T>(path: string, token: string, opts: { method?: string; body?: unknown } = {}) =>
+  apiRequest<T>(path, { ...opts, token });
+
+export const patientCall = {
+  createCheckIn: (token: string, patientId: string) =>
+    patientRequest<{ session: { id: string; status: string } }>(
+      "/api/v1/checkins",
+      token,
+      { method: "POST", body: { patientId, language: "mr" } }
+    ),
+  respond: (token: string, sessionId: string, transcript: string) =>
+    patientRequest<{
+      aiResponse: string;
+      signals: unknown[];
+      decision: { action: string };
+      escalation?: { id: string; severity: string };
+    }>("/api/v1/voice/respond", token, {
+      method: "POST",
+      body: { sessionId, transcript, language: "en" },
+    }),
+  shareLocation: (token: string, patientId: string) =>
+    patientRequest<{ location: unknown }>("/api/v1/location", token, {
+      method: "POST",
+      body: {
+        patientId,
+        latitude: 19.076,
+        longitude: 72.8777,
+        accuracy: 10,
+        consentContext: "web_demo",
+        simulated: true,
+      },
+    }),
+  checkIns: (token: string, patientId: string) =>
+    patientRequest<{ sessions: unknown[] }>(
+      `/api/v1/checkins?patientId=${patientId}`,
+      token
+    ),
+  escalations: (token: string, patientId: string) =>
+    patientRequest<{ escalations: unknown[] }>(
+      `/api/v1/escalations?patientId=${patientId}`,
+      token
+    ),
+};

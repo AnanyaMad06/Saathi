@@ -7,10 +7,11 @@ import { extractSignals, decide } from "./safety.service.js";
 import { createEscalation } from "./escalation.service.js";
 import { createCheckInSession } from "./checkin.service.js";
 import { markMissedCheckins } from "./scheduler.js";
-import { upsertLocation } from "./location.service.js";
 import { notifyCaregivers } from "./notification.service.js";
 import { HttpError } from "../middleware/error.js";
 import { logger } from "../logger.js";
+import { getProviderNames } from "./voice.service.js";
+import { config } from "../config.js";
 
 const DEMO_PATIENT_EMAIL = "meera@example.com";
 const DEMO_PATIENT_NAME = "Meera Kulkarni";
@@ -232,24 +233,25 @@ async function scenarioAcknowledge(patientId: string, caregiverId: string) {
     data: { status: "ACKNOWLEDGED", acknowledgedById: caregiverId, acknowledgedAt: new Date() },
     include: { acknowledgedBy: { select: { id: true, name: true } } },
   });
-  await notifyCaregivers({
-    recipientId: caregiverId,
-    event: "ESCALATION_ACKNOWLEDGED",
-    channel: "PUSH",
-    payload: { escalationId: esc.id, patientId },
-  });
+  const caregiver = await prisma.user.findUnique({ where: { id: caregiverId } });
+  if (caregiver?.email) {
+    await notifyCaregivers({
+      recipientId: caregiverId,
+      event: "ESCALATION_ACKNOWLEDGED",
+      channel: "EMAIL",
+      payload: {
+        escalationId: esc.id,
+        patientId,
+        to: caregiver.email,
+        message: `Escalation ${esc.id} was acknowledged by ${caregiver.name}.`,
+      },
+    });
+  }
   return { scenario: "caregiver_acknowledges", demo: true, escalation: acked, message: "Escalation acknowledged by caregiver." };
 }
 
 async function scenarioLocationDenied(patientId: string) {
-  // Record that consent was denied - no coordinates captured, never invented.
-  await upsertLocation(patientId, {
-    latitude: 0,
-    longitude: 0,
-    accuracy: 0,
-    consentContext: "location_permission_denied",
-    simulated: false,
-  });
+  // No coordinates are captured or invented when permission is denied.
   return {
     scenario: "location_denied",
     demo: true,
@@ -259,20 +261,36 @@ async function scenarioLocationDenied(patientId: string) {
 }
 
 async function scenarioVoiceUnavailable() {
+  const providers = getProviderNames();
+  const real = !String(providers.llm).startsWith("saathi-demo");
   return {
     scenario: "voice_unavailable",
-    demo: true,
-    message: "Voice provider unavailable. Text fallback available.",
-    providers: { stt: "saathi-demo-speech", llm: "saathi-demo-llm", tts: "saathi-demo-tts" },
+    demo: !real,
+    message: real
+      ? "Real voice providers are configured."
+      : "No real voice credentials. Text input remains available; responses are labelled demo.",
+    providers,
   };
 }
 
 async function scenarioNotificationFailure(caregiverId: string) {
+  const channels = {
+    email: Boolean(config.providers.resendApiKey && config.providers.fromEmail),
+    sms: Boolean(
+      config.providers.twilioAccountSid &&
+        config.providers.twilioAuthToken &&
+        config.providers.twilioFromNumber
+    ),
+  };
+  const real = channels.email || channels.sms;
   return {
     scenario: "notification_failure",
-    demo: true,
+    demo: !real,
     caregiverId,
-    message: "Notification provider running in demo mode; no real SMS/email sent.",
+    channels,
+    message: real
+      ? "Real notification channels are configured. Delivery status is recorded per attempt."
+      : "No real notification keys configured. Nothing is sent; attempts are recorded with a labelled fallback.",
   };
 }
 

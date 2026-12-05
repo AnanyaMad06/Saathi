@@ -54,7 +54,7 @@ The "emergency instructions" step tells the user to call their local emergency n
 
 ## Notifications
 
-Demo notifications are genuinely recorded in the database and their provider result is stored, but no real email/SMS/push is sent. The dashboard never claims delivery if the provider reports failure. Notification payloads contain event category, patient name, reason and a dashboard link — no transcripts.
+Notifications use real providers: Resend for email and Twilio for SMS. Every attempt is recorded in the database with the provider result. The dashboard never claims delivery if the provider reports failure. When no keys are configured and `DEMO_MODE=true`, a clearly labelled local fallback is used and nothing is actually sent. Payloads contain event category, patient name, reason, last authorised location and a dashboard link — never transcripts.
 
 ## Prompt safety (demo LLM adapter)
 

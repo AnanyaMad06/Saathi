@@ -18,9 +18,9 @@
     "api:typecheck": "cd services/api && npx tsc --noEmit",
     "caregiver:dev": "cd apps/caregiver && npm run dev",
     "caregiver:build": "cd apps/caregiver && npm run build",
-    "patient:typecheck": "cd apps/patient && npx tsc --noEmit",
     "test:api": "cd services/api && npm test",
-    "lint": "npm run lint --workspace=services/api && npm run lint --workspace=apps/caregiver"
+    "test:integration": "cd services/api && node test/integration.mjs",
+    "lint": "cd services/api && npx tsc --noEmit && cd ../apps/caregiver && npx tsc --noEmit"
   },
   "devDependencies": {
     "typescript": "^5.6.0"

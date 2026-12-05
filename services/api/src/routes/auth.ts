@@ -4,6 +4,7 @@ import { validate, validateParams } from "../middleware/validation.js";
 import { authRateLimiter } from "../middleware/rateLimit.js";
 import { authenticate, AuthRequest } from "../middleware/auth.js";
 import { HttpError } from "../middleware/error.js";
+import { prisma } from "../lib/prisma.js";
 import { asyncHandler } from "../middleware/error.js";
 import { RegisterSchema, LoginSchema } from "@saathi/shared";
 
@@ -44,6 +45,16 @@ router.post(
 
 router.get("/me", authenticate, asyncHandler(async (req: AuthRequest, res) => {
   const user = await authService.getMe(req.user!.userId);
+  res.json({ user });
+}));
+
+router.patch("/me", authenticate, asyncHandler(async (req: AuthRequest, res) => {
+  const { phone } = req.body as { phone?: string };
+  const user = await prisma.user.update({
+    where: { id: req.user!.userId },
+    data: { phone: phone || null },
+    select: { id: true, name: true, email: true, phone: true, role: true },
+  });
   res.json({ user });
 }));
 

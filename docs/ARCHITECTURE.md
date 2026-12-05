@@ -4,8 +4,8 @@
 
 ```
 saathi/
-  apps/patient/        Expo / React Native patient app
-  apps/caregiver/      Next.js caregiver dashboard
+  apps/caregiver/      Next.js web app: caregiver console + patient view
+                       (app/patient is the patient-facing demo)
   services/api/        Express + TypeScript + Prisma API
   packages/shared/     Zod schemas + shared types
   docs/                This documentation
@@ -15,12 +15,12 @@ Each package installs independently. `packages/shared` compiles to `dist/` and i
 
 ## Request flow
 
-1. Client authenticates (`POST /api/v1/auth/login`) and stores the JWT (SecureStore on mobile, localStorage on the web demo).
+1. Client authenticates (`POST /api/v1/auth/login`) and stores the JWT in browser localStorage.
 2. All data endpoints verify the JWT and role. Caregiver access to a patient is checked against `CaregiverRelationship` with `permissionStatus = GRANTED`.
 3. Patient starts a check-in (`POST /api/v1/checkins`). Session state is stored in Postgres/SQLite.
 4. Patient submits a transcript (`POST /api/v1/voice/respond`). The API:
    - runs **deterministic** `extractSignals()` on the text,
-   - generates an AI response through the configured LLM adapter (demo adapter by default),
+   - generates an AI response through the real OpenAI adapter when a key is set (labelled demo adapter only as a local fallback),
    - runs `decide()` to choose ROUTINE / RETRY / ESCALATE / HUMAN_REVIEW,
    - persists transcript and signals on the session,
    - creates an `EscalationEvent` and notifies linked caregivers when escalation is required,
@@ -34,10 +34,10 @@ Each package installs independently. `packages/shared` compiles to `dist/` and i
 - finds enabled schedules with `nextScheduledAt <= now`,
 - creates **one** active session per schedule (idempotency check on `SCHEDULED`/`STARTED` sessions),
 - advances `nextScheduledAt`,
-- dispatches a push notification,
+- dispatches real email/SMS notifications to authorised caregivers when configured,
 - sweeps overdue sessions into `MISSED` and creates `NO_RESPONSE` escalations.
 
-The mobile app never starts audio in the background. It shows a notification and requires one tap to open a voice session.
+The patient view is web-only and requires a deliberate click for every action. No background audio or silent recording exists.
 
 ## Safety boundary
 

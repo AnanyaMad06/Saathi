@@ -4,149 +4,69 @@
 
 Saathi is a proactive wellness-monitoring prototype for elderly or vulnerable people. It runs scheduled check-ins, converses in the patient's language, extracts **operational** concern signals, and escalates to trusted caregivers through a deterministic, human-supervised workflow.
 
-> **This is not a medical device.** Saathi does not diagnose seizures, heart attacks, strokes, or any medical condition. It does not analyse voice tone, facial expression, or sentiment. A caregiver always makes the final assessment. Emergency dispatch is a labelled sandbox — no real emergency service is ever contacted.
+> **Not a medical device.** Saathi does not diagnose any condition and does not contact emergency services. The SOS action creates a caregiver alert and tells the user to call their local emergency number.
 
----
+## What this version is
 
-## Problem
-
-Older adults living alone may not report discomfort until it is late. Family caregivers need a gentle, low-friction way to check in and be alerted when something is wrong — without turning everycheck-in into a false alarm or a medical claim.
+- **Web only.** One Next.js application with two views: **caregiver console** and **patient view**. There is no Android app.
+- **Real provider code.** Voice (OpenAI Whisper / Chat / TTS, ElevenLabs) and notifications (Resend email, Twilio SMS) make actual HTTPS calls when their keys are set on the backend. No keys are exposed in the browser.
+- **Labelled local fallback.** If no keys are set and `DEMO_MODE=true`, the backend uses explicitly marked demo adapters (`[DEMO VOICE]`) so the app is still testable. Set `DEMO_MODE=false` to require real providers.
 
 ## Features
 
-- **Patient app (Expo / React Native):** onboarding with consent, large accessible UI, home, one-tap check-in, push-to-talk with text fallback, "I need help", caregiver management, schedule management, history, consent-based location sharing.
-- **Caregiver dashboard (Next.js):** responsive console with overview, patient details, alert acknowledgement/resolution with follow-up notes, historical location map (OpenStreetMap) with timestamp and coordinate fallback, activity timeline, and a public demo page with a live scenario picker.
-- **Backend (Express + TypeScript):** JWT auth, role enforcement, relationship validation, Prisma persistence, Zod validation, rate limiting, structured logs, audit events, centralized errors.
-- **Deterministic safety engine:** typed operational signals → explicit workflow decisions (ROUTINE / RETRY / ESCALATE / HUMAN_REVIEW), separate from the LLM.
-- **Database-backed scheduler:** idempotent due-check-in detection, session creation, missed-check-in sweeps and escalation — survives client disconnects.
-- **Provider adapters:** replaceable STT / LLM / TTS and notification interfaces. Demo adapters are clearly labelled; real providers activate with credentials.
-- **Demo mode:** seeded fictional data (Meera Kulkarni), nine scenarios that exercise real backend state, clearly visible demo badges, simulated location.
-
-## Architecture
-
-```mermaid
-flowchart LR
-  subgraph Clients
-    P[Patient App<br/>Expo / RN]
-    C[Caregiver Dashboard<br/>Next.js]
-  end
-
-  subgraph Backend["Saathi API (Express + TS)"]
-    A[Auth & RBAC]
-    S[Safety Engine<br/>deterministic]
-    W[Scheduler<br/>DB-backed]
-    V[Voice Adapters<br/>STT / LLM / TTS]
-    N[Notification Adapters]
-    E[Escalation State Machine]
-  end
-
-  DB[(PostgreSQL<br/>prod / SQLite local)]
-
-  P -->|JWT| A
-  C -->|JWT| A
-  P --> V
-  V --> S
-  S --> E
-  W -->|due check-ins| DB
-  W --> N
-  E --> N
-  N --> C
-  A --> DB
-  E --> DB
-```
-
-See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), [docs/SAFETY.md](docs/SAFETY.md), [docs/DEMO.md](docs/DEMO.md).
-
-## Technology stack
-
-| Layer | Stack |
-| --- | --- |
-| Mobile | React Native, Expo, Expo Router, TanStack Query, Zustand, Expo Notifications/Location/AV/SecureStore |
-| Web | Next.js 14 (App Router), TypeScript, TanStack Query, date-fns, lucide-react |
-| API | Node.js, Express, TypeScript, Prisma, Zod, JWT, bcryptjs, pino, express-rate-limit |
-| DB | PostgreSQL (production) / SQLite (local development) |
-| Voice | Provider interfaces + labelled demo adapters (English, Hindi, Marathi) |
+- **Patient view (`/patient`):** start check-in, type a response, "I need help" (SOS), share a labelled demo location, action history.
+- **Caregiver console:** landing page with 9 live scenario buttons, overview stats, patient list and details, alerts with acknowledge/resolve and follow-up notes, historical location map (OpenStreetMap) with timestamp, activity timeline.
+- **Backend:** JWT auth, role checks, relationship validation, Prisma persistence, Zod validation, rate limiting, structured logs, audit events.
+- **Deterministic safety engine:** English/Hindi/Marathi signal extraction → ROUTINE / RETRY / ESCALATE / HUMAN_REVIEW.
+- **DB-backed scheduler:** idempotent due-check-ins, missed-check-in sweeps, escalation.
+- **Real escalation delivery:** email/SMS to authorised caregivers with patient name, reason, timestamp, dashboard link and last authorised location.
 
 ## Quick start
 
-Requirements: Node ≥ 20, npm ≥ 10.
-
 ```bash
-# 1. Install root + shared, build shared
-npm install
+# Shared package
 cd packages/shared && npm install && npm run build && cd ../..
 
-# 2. Backend
+# Backend
 cd services/api
-cp .env.example .env 2>/dev/null || true   # .env.example is at repo root
 npm install
-npx prisma migrate dev
-npx prisma db seed
-npm run dev                                 # http://localhost:3001
+npx prisma migrate dev && npx prisma db seed
+PORT=3001 npm run dev        # http://localhost:3001
 
-# 3. Caregiver dashboard (new terminal)
+# Web app (new terminal)
 cd apps/caregiver
 npm install
-npm run dev                                 # http://localhost:3000
-
-# 4. Patient app (new terminal)
-cd apps/patient
-npm install
-npm start                                   # scan QR with Expo Go / dev build
+npm run dev                  # http://localhost:3000
 ```
 
-> Note: a global `PORT` environment variable overrides the backend `.env`. Set `PORT=3001` explicitly if another service already uses it. If Windows reports a broken `file:` symlink for `@saathi/shared`, copy `packages/shared/dist` and `package.json` into `services/api/node_modules/@saathi/shared`.
+Open `http://localhost:3000` → **Patient view** or **Caregiver view**.
 
 ## Demo accounts
 
 | Role | Email | Password |
 | --- | --- | --- |
-| Patient (Meera Kulkarni, Marathi) | `meera@example.com` | `Saathi@123` |
-| Caregiver (Demo Caregiver) | `caregiver@example.com` | `Saathi@123` |
+| Patient (Meera Kulkarni) | `meera@example.com` | `Saathi@123` |
+| Caregiver | `caregiver@example.com` | `Saathi@123` |
 | Admin | `admin@example.com` | `Saathi@123` |
 
-## Environment variables
+Caregivers can set a phone number for SMS with `PATCH /api/v1/auth/me { "phone": "+91..." }`.
 
-See [`.env.example`](.env.example) for the full list. Key values:
+## Environment
 
-- `DATABASE_URL` — SQLite locally, PostgreSQL in production
-- `JWT_ACCESS_SECRET`, `JWT_REFRESH_SECRET` — set strong values in production
-- `CORS_ORIGINS` — comma-separated allowed origins
-- `DEMO_MODE` — enables labelled demo providers
-- `OPENAI_API_KEY`, `ELEVENLABS_API_KEY` — optional real voice providers (backend only)
-- `RESEND_API_KEY` / Twilio vars — optional real notifications (backend only)
-- `NEXT_PUBLIC_API_BASE_URL` — dashboard's API URL
-- `EXPO_PUBLIC_API_BASE_URL` — mobile app's API URL
+See `.env.example`. Backend-only secrets: `OPENAI_API_KEY`, `ELEVENLABS_API_KEY`, `RESEND_API_KEY`, `FROM_EMAIL`, Twilio variables, JWT secrets. Public value for the web app: `NEXT_PUBLIC_API_BASE_URL`. Never put secrets in `NEXT_PUBLIC_*`.
 
-Never put real secrets in `NEXT_PUBLIC_*` or `EXPO_PUBLIC_*` variables.
-
-## Tests
+## Tests (all executed)
 
 ```bash
-cd services/api
-npm test                      # 10 node:test unit tests (safety engine)
-node test/integration.mjs     # 24 end-to-end HTTP checks (server must be running)
-
-cd ../caregiver && npx tsc --noEmit && npm run build
-cd ../patient && npx tsc --noEmit && npx expo export --platform android
+cd services/api && npm test                 # 10 unit tests
+cd services/api && node test/integration.mjs  # 24 HTTP integration checks (server running)
+cd apps/caregiver && npx tsc --noEmit && npm run build
 ```
 
 ## Deployment
 
-See [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md). Backend: Render (Dockerfile + managed PostgreSQL). Dashboard: Vercel. Mobile: Expo EAS / development build. **No deployment URLs are claimed here** — none were executed in this environment.
+Your teammate handles this. See `docs/DEPLOYMENT.md`. Backend: Render + managed PostgreSQL (requires switching the Prisma provider from `sqlite` to `postgresql`). Web: Vercel. **No deployment URL is claimed.**
 
-## Safety limitations
+## Docs
 
-See [docs/SAFETY.md](docs/SAFETY.md). In short: demo voice is scripted, emergency dispatch is a sandbox, locations are historical and consent-based, and no medical diagnosis is performed.
-
-## Screenshots
-
-Screenshots can be added after running the apps locally. The dashboard is available at `http://localhost:3000` and the patient app via Expo. (No screenshots are embedded here because none were captured in this environment.)
-
-## Future scope
-
-- Real STT/LLM/TTS adapters with multilingual evaluation.
-- Verified caregiver identity and invitation flow.
-- Clinical review of escalation thresholds before any real-world use.
-- Configurable quiet hours and retry policies per patient.
-- Accessibility audit with elderly users.
+`docs/ARCHITECTURE.md`, `docs/SAFETY.md`, `docs/DEPLOYMENT.md`, `docs/DEMO.md`, `docs/ER_DIAGRAM.md`.

@@ -8,6 +8,7 @@ import {
   LayoutDashboard,
   LogOut,
   Users,
+  HeartHandshake,
 } from "lucide-react";
 import { useAuth } from "@/app/providers";
 
@@ -16,6 +17,7 @@ const nav = [
   { href: "/patients", label: "Patients", icon: Users },
   { href: "/alerts", label: "Alerts", icon: BellRing },
   { href: "/activity", label: "Activity", icon: Activity },
+  { href: "/patient", label: "Patient view", icon: HeartHandshake },
 ];
 
 export function Shell({ children }: { children: React.ReactNode }) {

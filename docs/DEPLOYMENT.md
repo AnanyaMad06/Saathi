@@ -28,28 +28,15 @@ and start command `cd services/api && node dist/src/index.js`.
 3. `npm run build` must succeed locally first (it does). `vercel.json` is included.
 4. The public link should point here (or to a dedicated landing route). Do not publish a link until the deploy succeeds.
 
-## Patient app — Expo / EAS
+## No mobile app
 
-```bash
-cd apps/patient
-npm install
-# Development build (requires an EAS account and a device/emulator):
-eas build --profile development --platform android
-# Or local Expo Go for screens that do not require custom native modules:
-npm start
-# Production APK / App Bundle:
-eas build --profile production --platform android
-```
-
-`eas.json` contains development, preview and production profiles. Replace the placeholder `extra.eas.projectId` in `app.json` with your EAS project id. Set `EXPO_PUBLIC_API_BASE_URL` to a reachable URL: `localhost` works only on an emulator; use your machine's LAN IP for a physical device on the same network, or the deployed API URL.
-
-**Expo Go limitation:** background microphone activation is not supported. The app never silently records audio. Notifications are best-effort and subject to Android battery optimisation; the backend records missed check-ins server-side and explains the limitation in the UI.
+This version is **web only**. The patient experience lives at `/patient` inside the same Next.js application, so one deployed URL serves both roles. There is no Android build, no Expo account and no EAS configuration to maintain.
 
 ## Secrets
 
 - Copy `.env.example` to `.env` for the API and fill values. Never commit real secrets.
 - Provider keys (`OPENAI_API_KEY`, `ELEVENLABS_API_KEY`, `RESEND_API_KEY`, Twilio) must exist **only on the backend**.
-- Public client variables are prefixed `NEXT_PUBLIC_` / `EXPO_PUBLIC_` and must never contain secrets.
+- Public client variables are prefixed `NEXT_PUBLIC_` and must never contain secrets.
 
 ## Health checks
 
@@ -60,8 +47,7 @@ eas build --profile production --platform android
 
 - [ ] `npm test` (unit) passes
 - [ ] `node test/integration.mjs` passes against the deployed API
-- [ ] Dashboard `npm run build` passes
-- [ ] Patient `npx expo export --platform android` passes
-- [ ] CORS allows the dashboard and mobile origins
+- [ ] Web app `npm run build` passes
+- [ ] CORS allows the web app origin
 - [ ] JWT secrets are strong and unique
 - [ ] Real providers configured or demo mode clearly labelled

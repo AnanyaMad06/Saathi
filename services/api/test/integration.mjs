@@ -129,6 +129,20 @@ async function main() {
   );
   check("create schedule", r.status === 201, r);
 
+  // New: caregiver phone (enables real SMS when Twilio is configured)
+  r = await req("PATCH", "/auth/me", { phone: "+911234567890" }, caregiverToken);
+  check("caregiver phone saved", r.status === 200 && r.body.user.phone === "+911234567890", r);
+
+  // New: provider introspection (real keys present => real names, else labelled demo)
+  r = await req("GET", "/voice/providers", undefined, patientToken);
+  check("voice providers reported", r.status === 200 && Boolean(r.body.providers?.llm), r);
+
+  // New: SOS creates a persisted notification for the caregiver
+  r = await req("POST", "/demo/scenario", { scenario: "patient_requests_help", patientId }, patientToken);
+  check("SOS scenario", r.status === 200, r);
+  r = await req("GET", "/notifications", undefined, caregiverToken);
+  check("escalation notification recorded", r.status === 200 && r.body.notifications.length >= 1, r);
+
   console.log(`\nTOTAL: ${pass} passed, ${fail} failed`);
   if (fail > 0) process.exit(1);
 }

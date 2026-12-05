@@ -11,5 +11,5 @@
     "noEmit": true,
     "forceConsistentCasingInFileNames": true
   },
-  "exclude": ["node_modules", "dist", ".expo", "ios", "android"]
+  "exclude": ["node_modules", "dist", ".next"]
 }

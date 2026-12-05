@@ -1,7 +1,8 @@
 import { prisma } from "../lib/prisma.js";
 import { HttpError } from "../middleware/error.js";
-import { notifyCaregivers } from "./notification.service.js";
+import { notifyLinkedCaregivers } from "./notification.service.js";
 import { audit } from "./auth.service.js";
+import { logger } from "../logger.js";
 
 export async function createEscalation(data: {
   patientId: string;
@@ -41,37 +42,22 @@ export async function createEscalation(data: {
     severity: data.severity,
   });
 
-  // Notify linked caregivers (fire-and-forget style but awaited here)
+  // Real delivery: email/SMS to every authorised caregiver (if configured).
   try {
-    await notifyCaregiversAboutEscalation(escalation);
+    await notifyLinkedCaregivers({
+      id: escalation.id,
+      patientId: escalation.patientId,
+      patientName: escalation.patient.name,
+      triggerCategory: escalation.triggerCategory,
+      severity: escalation.severity,
+      createdAt: escalation.createdAt,
+    });
   } catch (err) {
-    // notification failure should not roll back escalation
-    console.error("escalation notification failed:", err);
+    // A notification failure must not roll back the escalation itself.
+    logger.error({ err, escalationId: escalation.id }, "escalation notification failed");
   }
 
   return escalation;
-}
-
-async function notifyCaregiversAboutEscalation(escalation: any) {
-  const links = await prisma.caregiverRelationship.findMany({
-    where: { patientId: escalation.patientId, permissionStatus: "GRANTED" },
-    include: { caregiver: true },
-  });
-  for (const link of links) {
-    await notifyCaregivers({
-      recipientId: link.caregiver.id,
-      event: "ESCALATION_CREATED",
-      channel: "PUSH",
-      payload: {
-        escalationId: escalation.id,
-        patientId: escalation.patientId,
-        patientName: escalation.patient.name,
-        triggerCategory: escalation.triggerCategory,
-        severity: escalation.severity,
-        createdAt: escalation.createdAt,
-      },
-    });
-  }
 }
 
 export async function listEscalations(patientId?: string, caregiverId?: string) {

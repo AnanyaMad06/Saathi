@@ -1,6 +1,6 @@
 # Demo mode
 
-Demo mode makes the whole flow demonstrable without any external API credentials. It is **visibly labelled** everywhere: the dashboard shows a "Demo Mode" / "Live Demo" badge, the patient app shows a "DEMO" badge, voice responses are prefixed `[DEMO VOICE]`, and locations use a "Demo Location" tag.
+Demo mode makes the whole flow testable without external API credentials. It is **visibly labelled**: the web app shows a "Live Demo" badge, fallback voice responses are prefixed `[DEMO VOICE]`, and locations use a "Demo Location" tag. When real API keys are set, the real providers are used automatically and the labels disappear.
 
 ## Fictional demo data
 

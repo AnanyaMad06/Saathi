@@ -7,6 +7,7 @@ import type {
   SpeechRecognitionProvider,
   SpeechSynthesisProvider,
 } from "./base.js";
+import { createRealVoiceProviders } from "./real.js";
 import { config } from "../../config.js";
 import { logger } from "../../logger.js";
 
@@ -119,20 +120,21 @@ export class DemoSpeechSynthesisProvider implements SpeechSynthesisProvider {
 }
 
 export function createVoiceProviders() {
+  // REAL providers are always preferred when credentials exist.
+  if (config.providers.openaiApiKey) {
+    logger.info("real voice providers active (OpenAI)");
+    return createRealVoiceProviders();
+  }
+  // Demo adapters remain ONLY as an explicit, labelled local fallback.
   if (config.demoMode) {
-    logger.info(`${DEMO_PREFIX} voice providers active`);
+    logger.warn(`${DEMO_PREFIX} fallback active - set OPENAI_API_KEY for real voice`);
     return {
       stt: new DemoSpeechRecognitionProvider(),
       llm: new DemoLanguageModelProvider(),
       tts: new DemoSpeechSynthesisProvider(),
     };
   }
-  // Real providers would be instantiated here when credentials exist.
-  // Fall back to demo so the app never crashes.
-  logger.warn("no real voice credentials; using demo providers");
-  return {
-    stt: new DemoSpeechRecognitionProvider(),
-    llm: new DemoLanguageModelProvider(),
-    tts: new DemoSpeechSynthesisProvider(),
-  };
+  throw new Error(
+    "Voice providers are not configured. Set OPENAI_API_KEY on the backend or enable DEMO_MODE for a labelled local demo."
+  );
 }
