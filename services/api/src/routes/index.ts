@@ -14,11 +14,11 @@ const router = Router();
 
 router.use("/api/v1/auth", authRoutes);
 router.use("/api/v1/patients", patientsRoutes);
-router.use("/api/v1", schedulesRoutes); // /patients/:id/schedules
-router.use("/api/v1", checkinsRoutes);   // /checkins
+router.use("/api/v1", schedulesRoutes); // /patients/:id/schedules, /schedules/:id
+router.use("/api/v1/checkins", checkinsRoutes);
 router.use("/api/v1/voice", voiceRoutes);
 router.use("/api/v1/escalations", escalationsRoutes);
-router.use("/api/v1/location", locationRoutes);
+router.use("/api/v1", locationRoutes); // /location, /patients/:id/location
 router.use("/api/v1/notifications", notificationsRoutes);
 router.use("/api/v1/demo", demoRoutes);
 router.use("/api/v1", healthRoutes); // /health, /ready

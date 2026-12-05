@@ -36,7 +36,7 @@ export function createApp() {
     res.json({ service: "saathi-api", version: "1.0.0", demo: config.demoMode });
   });
 
-  app.use("/api/v1", apiRouter);
+  app.use(apiRouter);
 
   // 404
   app.use((_req, _res, next) => {

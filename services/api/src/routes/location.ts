@@ -19,7 +19,7 @@ const locationBody = z.object({
 });
 
 router.post(
-  "/",
+  "/location",
   authenticate,
   validate(locationBody),
   asyncHandler(async (req: AuthRequest, res) => {
@@ -61,7 +61,7 @@ router.get(
 );
 
 router.post(
-  "/revoke",
+  "/location/revoke",
   authenticate,
   asyncHandler(async (req: AuthRequest, res) => {
     const { patientId } = req.body as { patientId?: string };

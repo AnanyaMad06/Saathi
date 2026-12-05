@@ -3,6 +3,7 @@ import { authenticate, authorize, requirePatientAccess, AuthRequest } from "../m
 import { asyncHandler, HttpError } from "../middleware/error.js";
 import { validate, validateParams } from "../middleware/validation.js";
 import { patientService } from "../services/patient.service.js";
+import { prisma } from "../lib/prisma.js";
 import { z } from "zod";
 
 const router = Router();
@@ -71,6 +72,91 @@ router.post(
       throw new HttpError("consentStatus required", 400, "VALIDATION_ERROR");
     }
     await patientService.recordConsent(id, consentStatus);
+    res.json({ ok: true });
+  })
+);
+
+// Caregiver relationship management (patient only, self)
+router.post(
+  "/:id/caregivers",
+  authenticate,
+  asyncHandler(async (req: AuthRequest, res) => {
+    const { id } = idParam.parse(req.params);
+    if (req.user!.role !== "PATIENT" || req.user!.userId !== id) {
+      throw new HttpError("Not authorized", 403, "FORBIDDEN");
+    }
+    const { email, relationship } = req.body as {
+      email?: string;
+      relationship?: string;
+    };
+    if (!email) throw new HttpError("Caregiver email required", 400, "VALIDATION_ERROR");
+    const caregiver = await prisma.user.findUnique({ where: { email } });
+    if (!caregiver || caregiver.role !== "CAREGIVER") {
+      throw new HttpError("No caregiver found with that email", 404, "NOT_FOUND");
+    }
+    const link = await prisma.caregiverRelationship.upsert({
+      where: { patientId_caregiverId: { patientId: id, caregiverId: caregiver.id } },
+      update: { permissionStatus: "GRANTED", relationship: relationship || "Family" },
+      create: {
+        patientId: id,
+        caregiverId: caregiver.id,
+        relationship: relationship || "Family",
+        permissionStatus: "GRANTED",
+        verificationStatus: "PENDING",
+      },
+      include: { caregiver: { select: { id: true, name: true, email: true } } },
+    });
+    res.status(201).json({ relationship: link });
+  })
+);
+
+router.patch(
+  "/:id/caregivers/:relationshipId",
+  authenticate,
+  asyncHandler(async (req: AuthRequest, res) => {
+    const { id } = idParam.parse(req.params);
+    if (req.user!.role !== "PATIENT" || req.user!.userId !== id) {
+      throw new HttpError("Not authorized", 403, "FORBIDDEN");
+    }
+    const { relationshipId } = req.params;
+    const link = await prisma.caregiverRelationship.findUnique({
+      where: { id: relationshipId },
+    });
+    if (!link || link.patientId !== id) {
+      throw new HttpError("Relationship not found", 404, "NOT_FOUND");
+    }
+    const updated = await prisma.caregiverRelationship.update({
+      where: { id: relationshipId },
+      data: {
+        notificationPreferences: req.body?.notificationPreferences
+          ? JSON.stringify(req.body.notificationPreferences)
+          : link.notificationPreferences,
+      },
+      include: { caregiver: { select: { id: true, name: true, email: true } } },
+    });
+    res.json({ relationship: updated });
+  })
+);
+
+router.delete(
+  "/:id/caregivers/:relationshipId",
+  authenticate,
+  asyncHandler(async (req: AuthRequest, res) => {
+    const { id } = idParam.parse(req.params);
+    if (req.user!.role !== "PATIENT" || req.user!.userId !== id) {
+      throw new HttpError("Not authorized", 403, "FORBIDDEN");
+    }
+    const { relationshipId } = req.params;
+    const link = await prisma.caregiverRelationship.findUnique({
+      where: { id: relationshipId },
+    });
+    if (!link || link.patientId !== id) {
+      throw new HttpError("Relationship not found", 404, "NOT_FOUND");
+    }
+    await prisma.caregiverRelationship.update({
+      where: { id: relationshipId },
+      data: { permissionStatus: "REVOKED" },
+    });
     res.json({ ok: true });
   })
 );
