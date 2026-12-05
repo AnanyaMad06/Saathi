@@ -11,10 +11,7 @@ No deployment was executed in this environment (no authenticated hosting credent
    - Docker build context: repository root (`.`)
    - Health check path: `/api/v1/health`
 3. Set environment variables: `NODE_ENV=production`, `PORT=10000`, `DATABASE_URL` (from the managed DB), strong `JWT_ACCESS_SECRET` / `JWT_REFRESH_SECRET`, `CORS_ORIGINS` (your Vercel domain), `DEMO_MODE=true`.
-4. **PostgreSQL schema change required before building:**
-   In `services/api/prisma/schema.prisma`, change
-   `provider = "sqlite"` → `provider = "postgresql"`.
-   The models/relations are portable; the JSON-ish `String` fields can optionally be changed back to `Json`, and validated string enums can optionally be restored to Prisma enums. Then run `npx prisma migrate dev --name postgres_init` locally against your DB to generate the PostgreSQL migration, and commit it.
+4. **No schema change is needed.** `prisma/schema.prisma` already uses `provider = "postgresql"` and a committed PostgreSQL migration exists in `prisma/migrations/`. Just set `DATABASE_URL` to the managed database connection string.
 5. The Docker `CMD` runs `prisma migrate deploy` then starts the API. Seed production demo data manually with `npx prisma db seed` if desired.
 
 Alternative (no Docker): Render Native Node environment with build command

@@ -1,20 +1,18 @@
 // prisma/schema.prisma
 // Saathi database schema.
 //
-// NOTE: Local development uses SQLite (file:./dev.db) so migrations and tests
-// can run without an external database. The SQLite connector does not support
-// Prisma `enum` or `Json` types, so those are modeled as `String` here and
-// validated with Zod in the application layer (see packages/shared/src/schemas).
+// PostgreSQL is used everywhere: production on Render with a managed database,
+// and locally via scripts/pg-dev-server.mjs (PGlite = real PostgreSQL in WASM).
 //
-// The schema is portable to PostgreSQL: for production on Render, change the
-// `provider` below to "postgresql", set DATABASE_URL to your managed
-// PostgreSQL connection string, and restore enum/Json types if desired.
+// Enum and JSON-like values are stored as `String` and validated with Zod in
+// the application layer (packages/shared/src/schemas). They can be promoted to
+// native `enum` / `Json` types later without changing application behaviour.
 generator client {
   provider = "prisma-client-js"
 }
 
 datasource db {
-  provider = "sqlite"
+  provider = "postgresql"
   url      = env("DATABASE_URL")
 }
 

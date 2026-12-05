@@ -27,9 +27,11 @@ Saathi is a proactive wellness-monitoring prototype for elderly or vulnerable pe
 # Shared package
 cd packages/shared && npm install && npm run build && cd ../..
 
-# Backend
+# Backend — start the local PostgreSQL-compatible server first (new terminal)
 cd services/api
 npm install
+node scripts/pg-dev-server.mjs   # PGlite PostgreSQL on port 5432 (leave running)
+# then, in another terminal:
 npx prisma migrate dev && npx prisma db seed
 PORT=3001 npm run dev        # http://localhost:3001
 
@@ -65,7 +67,7 @@ cd apps/caregiver && npx tsc --noEmit && npm run build
 
 ## Deployment
 
-Your teammate handles this. See `docs/DEPLOYMENT.md`. Backend: Render + managed PostgreSQL (requires switching the Prisma provider from `sqlite` to `postgresql`). Web: Vercel. **No deployment URL is claimed.**
+Your teammate handles this. See `docs/DEPLOYMENT.md`. Backend: Render + managed PostgreSQL (the Prisma schema is already PostgreSQL — only `DATABASE_URL` needs changing). Web: Vercel. **No deployment URL is claimed.**
 
 ## Docs
 

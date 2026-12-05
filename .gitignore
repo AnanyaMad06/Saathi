@@ -25,6 +25,7 @@ web-build/
 *.sqlite
 prisma/*.db
 prisma/migrations/dev.db*
+services/api/prisma/pglite-data/
 
 # Logs
 *.log

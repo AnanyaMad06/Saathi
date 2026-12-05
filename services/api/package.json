@@ -17,7 +17,10 @@
     "test": "tsx --test test/*.test.ts"
   },
   "dependencies": {
+    "@electric-sql/pglite": "^0.6.1",
+    "@electric-sql/pglite-socket": "^0.3.1",
     "@prisma/client": "^5.22.0",
+    "@saathi/shared": "file:../packages/shared",
     "bcryptjs": "^2.4.3",
     "cors": "^2.8.5",
     "dotenv": "^16.4.5",
@@ -28,8 +31,7 @@
     "pino": "^9.5.0",
     "pino-pretty": "^11.2.0",
     "tsx": "^4.19.0",
-    "zod": "^3.23.0",
-    "@saathi/shared": "file:../packages/shared"
+    "zod": "^3.23.0"
   },
   "devDependencies": {
     "@types/bcryptjs": "^2.4.6",

@@ -12,6 +12,7 @@
     "setup": "npm install",
     "api:dev": "cd services/api && npm run dev",
     "api:build": "cd services/api && npm run build",
+    "api:db:local": "cd services/api && node scripts/pg-dev-server.mjs",
     "api:migrate": "cd services/api && npx prisma migrate dev",
     "api:seed": "cd services/api && npx prisma db seed",
     "api:studio": "cd services/api && npx prisma studio",
