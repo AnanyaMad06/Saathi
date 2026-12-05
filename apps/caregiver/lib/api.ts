@@ -220,4 +220,10 @@ export const patientCall = {
       `/api/v1/escalations?patientId=${patientId}`,
       token
     ),
+  emergencyCall: (token: string, toPhone: string, message: string) =>
+    patientRequest<{ ok: boolean; callSid?: string; error?: string }>(
+      "/api/v1/voice/emergency-call",
+      token,
+      { method: "POST", body: { toPhone, message } }
+    ),
 };

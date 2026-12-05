@@ -68,43 +68,86 @@ export class DemoSpeechRecognitionProvider implements SpeechRecognitionProvider 
 
 export class DemoLanguageModelProvider implements LanguageModelProvider {
   name = "saathi-demo-llm";
-  async respond(transcript: string, language: string, _context?: string[]): Promise<{ text: string }> {
+  async respond(transcript: string, language: string, context?: string[]): Promise<{ text: string }> {
     const lower = (transcript || "").toLowerCase();
+    const turnCount = context?.[0] ? context[0].split("\n").filter(Boolean).length : 0;
     let response: string;
 
-    if (lower.includes("help") || lower.includes("मदद") || lower.includes("मदत")) {
+    if (
+      lower.includes("stop") ||
+      lower.includes("done") ||
+      lower.includes("that's all") ||
+      lower.includes("thats all") ||
+      lower.includes("nothing else") ||
+      lower.includes("bye") ||
+      lower.includes("thank you")
+    ) {
+      response =
+        "Got it, I have saved today's wellness notes for your caregiver. Please rest well, and I will check in with you again at your next scheduled slot.";
+    } else if (lower.includes("help") || lower.includes("emergency") || lower.includes("मदद") || lower.includes("मदत")) {
       response = t(language, HELP_RESPONSES);
+    } else if (lower.includes("dizz") || lower.includes("lightheaded") || lower.includes("spinning") || lower.includes("faint")) {
+      response =
+        "Please sit or lie down right away, take slow deep breaths, and sip some water. Have you had water or food recently, or is the dizziness getting worse?";
     } else if (
       lower.includes("pain") ||
-      lower.includes("हurt") ||
+      lower.includes("hurt") ||
+      lower.includes("ache") ||
+      lower.includes("chest") ||
       lower.includes("दर्द") ||
-      lower.includes("दुखते") ||
+      lower.includes("दुखते")
+    ) {
+      response =
+        "I am sorry you are experiencing pain. Please rest comfortably. On a scale of 1 to 10, how strong is the pain, and did it start suddenly? I am also alerting your caregiver.";
+    } else if (
+      lower.includes("fever") ||
+      lower.includes("cough") ||
+      lower.includes("cold") ||
       lower.includes("unwell") ||
+      lower.includes("sick") ||
+      lower.includes("not good") ||
+      lower.includes("not feeling well") ||
       lower.includes("बीमार") ||
       lower.includes("अस्वस्थ")
     ) {
-      response = t(language, CONCERN_RESPONSES);
+      response =
+        "Please take it easy and stay hydrated with warm water or fluids. Have you checked your temperature or taken your scheduled medicine today?";
+    } else if (lower.includes("sleep") || lower.includes("tired") || lower.includes("weak") || lower.includes("exhausted")) {
+      response =
+        "Rest is very important. Roughly how many hours did you sleep last night, and have you had anything to eat or drink this morning?";
+    } else if (lower.includes("med") || lower.includes("pill") || lower.includes("tablet") || lower.includes("dose")) {
+      response =
+        "Thank you for sharing about your medication. Did you take today's dose on time, or are you feeling any side effects?";
     } else if (
-      lower.includes("confus") ||
-      lower.includes("नहीं पता") ||
-      lower.includes("माहित नाही")
+      lower.includes("water") ||
+      lower.includes("yes") ||
+      lower.includes("ate") ||
+      lower.includes("fine") ||
+      lower.includes("good") ||
+      lower.includes("better") ||
+      lower.includes("okay")
     ) {
+      response =
+        turnCount === 0
+          ? "I am glad to hear that! Have you had enough water today and taken your regular medicines?"
+          : "That is great to hear. Are you experiencing any discomfort, or would you like me to wrap up this check-in?";
+    } else if (lower.includes("confus") || lower.includes("नहीं पता") || lower.includes("माहित नाही")) {
       response = t(language, CONFUSION_RESPONSES);
-    } else if (
-      lower.includes("can't") ||
-      lower.includes("unable") ||
-      lower.includes("थका") ||
-      lower.includes("थकलेलं")
-    ) {
+    } else if (lower.includes("can't") || lower.includes("unable")) {
       response = t(language, UNABLE_RESPONSES);
     } else if (lower.includes("greeting") || lower.trim().length === 0) {
       response = t(language, GREETINGS);
     } else {
-      response = t(language, DEFAULT_RESPONSES);
+      const followUps = [
+        "Thank you for letting me know. How are your energy levels and hydration today?",
+        "I have noted that in your wellness log. Have you taken your medicines today, or is anything bothering you?",
+        "Got it, I am tracking that for your caregiver. Is there anything else you want to share before we wrap up?",
+      ];
+      response = followUps[turnCount % followUps.length];
     }
 
-    logger.info({ language, transcript }, `${DEMO_PREFIX} respond`);
-    return { text: `${DEMO_PREFIX} ${response}` };
+    logger.info({ language, transcript, turnCount }, `${DEMO_PREFIX} respond`);
+    return { text: response };
   }
 }
 

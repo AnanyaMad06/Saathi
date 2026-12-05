@@ -7,13 +7,13 @@ async function main() {
   const saltRounds = 10;
   const hash = (p: string) => bcrypt.hash(p, saltRounds);
 
-  // Demo patient: Meera Kulkarni
+  // Demo patient: Sarla Chavan
   const meera = await prisma.user.upsert({
     where: { email: "meera@example.com" },
-    update: {},
+    update: { name: "Sarla Chavan" },
     create: {
       email: "meera@example.com",
-      name: "Meera Kulkarni",
+      name: "Sarla Chavan",
       passwordHash: await hash("Saathi@123"),
       role: "PATIENT",
       status: "ACTIVE",
@@ -21,25 +21,26 @@ async function main() {
   });
   await prisma.patientProfile.upsert({
     where: { userId: meera.id },
-    update: {},
+    update: { preferredLanguage: "en" },
     create: {
       userId: meera.id,
-      preferredLanguage: "mr",
+      preferredLanguage: "en",
       timeZone: "Asia/Kolkata",
       monitoringEnabled: true,
       consentStatus: "GRANTED",
-      checkInIntervalMinutes: 60,
+      checkInIntervalMinutes: 30,
       emergencyPreferences: JSON.stringify({ notifyCaregiver: true }),
     },
   });
 
-  // Demo caregiver
+  // Demo caregiver (Son)
   const caregiver = await prisma.user.upsert({
     where: { email: "caregiver@example.com" },
-    update: {},
+    update: { phone: "+918369575388" },
     create: {
       email: "caregiver@example.com",
-      name: "Demo Caregiver",
+      name: "Demo Caregiver (Son)",
+      phone: "+918369575388",
       passwordHash: await hash("Saathi@123"),
       role: "CAREGIVER",
       status: "ACTIVE",

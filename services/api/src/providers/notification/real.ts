@@ -82,3 +82,52 @@ export class TwilioSMSProvider implements NotificationProvider {
     return { ok: true, messageId: data.sid };
   }
 }
+
+function escapeXml(value: string): string {
+  return value
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&apos;");
+}
+
+export async function placeTwilioVoiceCall(
+  toPhone: string,
+  spokenMessage: string
+): Promise<{ ok: boolean; callSid?: string; error?: string }> {
+  const { twilioAccountSid, twilioAuthToken, twilioFromNumber } = config.providers;
+  if (!twilioAccountSid || !twilioAuthToken || !twilioFromNumber) {
+    return {
+      ok: false,
+      error: "Twilio credentials or TWILIO_FROM_NUMBER are not configured in backend/.env.",
+    };
+  }
+
+  const twiml = `<Response><Say voice="alice">${escapeXml(spokenMessage)}</Say></Response>`;
+  const body = new URLSearchParams({
+    To: toPhone,
+    From: twilioFromNumber,
+    Twiml: twiml,
+  });
+  const auth = Buffer.from(`${twilioAccountSid}:${twilioAuthToken}`).toString("base64");
+
+  const response = await fetch(
+    `https://api.twilio.com/2010-04-01/Accounts/${twilioAccountSid}/Calls.json`,
+    {
+      method: "POST",
+      headers: {
+        Authorization: `Basic ${auth}`,
+        "Content-Type": "application/x-www-form-urlencoded",
+      },
+      body,
+    }
+  );
+  if (!response.ok) {
+    const detail = await response.text().catch(() => "");
+    logger.error({ status: response.status, detail }, "Twilio voice call failed");
+    return { ok: false, error: `Twilio call failed (${response.status}): ${detail}` };
+  }
+  const data = (await response.json()) as { sid?: string };
+  return { ok: true, callSid: data.sid };
+}
