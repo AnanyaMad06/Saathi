@@ -83,33 +83,28 @@ export class TwilioSMSProvider implements NotificationProvider {
   }
 }
 
-function escapeXml(value: string): string {
-  return value
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;")
-    .replace(/'/g, "&apos;");
-}
-
 export async function placeTwilioVoiceCall(
   toPhone: string,
-  spokenMessage: string
-): Promise<{ ok: boolean; callSid?: string; error?: string }> {
-  const { twilioAccountSid, twilioAuthToken, twilioFromNumber } = config.providers;
-  if (!twilioAccountSid || !twilioAuthToken || !twilioFromNumber) {
+  _spokenMessage: string
+): Promise<{ ok: boolean; callSid?: string; status?: string; error?: string }> {
+  const { twilioAccountSid, twilioAuthToken } = config.providers;
+  if (!twilioAccountSid || !twilioAuthToken) {
     return {
       ok: false,
-      error: "Twilio credentials or TWILIO_FROM_NUMBER are not configured in backend/.env.",
+      error: "Twilio Account SID or Auth Token is not configured in backend/.env.",
     };
   }
 
-  const twiml = `<Response><Say voice="alice">${escapeXml(spokenMessage)}</Say></Response>`;
-  const body = new URLSearchParams({
+  const voiceUrl = process.env.TWILIO_VOICE_URL || "http://demo.twilio.com/docs/voice.xml";
+  const params: Record<string, string> = {
     To: toPhone,
-    From: twilioFromNumber,
-    Twiml: twiml,
-  });
+    Url: voiceUrl,
+  };
+  if (process.env.TWILIO_STATUS_CALLBACK_URL) {
+    params.StatusCallback = process.env.TWILIO_STATUS_CALLBACK_URL;
+  }
+
+  const body = new URLSearchParams(params);
   const auth = Buffer.from(`${twilioAccountSid}:${twilioAuthToken}`).toString("base64");
 
   const response = await fetch(
@@ -124,10 +119,50 @@ export async function placeTwilioVoiceCall(
     }
   );
   if (!response.ok) {
-    const detail = await response.text().catch(() => "");
-    logger.error({ status: response.status, detail }, "Twilio voice call failed");
-    return { ok: false, error: `Twilio call failed (${response.status}): ${detail}` };
+    const raw = await response.text().catch(() => "");
+    let parsed: { code?: number; message?: string; more_info?: string } = {};
+    try {
+      parsed = JSON.parse(raw);
+    } catch {
+      // non-JSON response
+    }
+    logger.error(
+      {
+        status: response.status,
+        code: parsed.code,
+        message: parsed.message || raw,
+        moreInfo: parsed.more_info,
+      },
+      "Twilio voice call failed"
+    );
+    return {
+      ok: false,
+      error: parsed.message
+        ? `Twilio error ${parsed.code ?? response.status}: ${parsed.message}`
+        : `Twilio call failed (${response.status})`,
+    };
   }
-  const data = (await response.json()) as { sid?: string };
-  return { ok: true, callSid: data.sid };
+  const data = (await response.json()) as { sid?: string; status?: string };
+  return { ok: true, callSid: data.sid, status: data.status };
+}
+
+export async function getTwilioCallStatus(
+  callSid: string
+): Promise<{ ok: boolean; status?: string; error?: string }> {
+  const { twilioAccountSid, twilioAuthToken } = config.providers;
+  if (!twilioAccountSid || !twilioAuthToken) {
+    return { ok: false, error: "Twilio credentials not configured." };
+  }
+  const auth = Buffer.from(`${twilioAccountSid}:${twilioAuthToken}`).toString("base64");
+  const response = await fetch(
+    `https://api.twilio.com/2010-04-01/Accounts/${twilioAccountSid}/Calls/${encodeURIComponent(callSid)}.json`,
+    {
+      headers: { Authorization: `Basic ${auth}` },
+    }
+  );
+  if (!response.ok) {
+    return { ok: false, error: `Could not fetch call status (${response.status})` };
+  }
+  const data = (await response.json()) as { status?: string };
+  return { ok: true, status: data.status };
 }

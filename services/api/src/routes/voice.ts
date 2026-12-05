@@ -4,7 +4,7 @@ import { asyncHandler, HttpError } from "../middleware/error.js";
 import { validate, validateParams } from "../middleware/validation.js";
 import { voiceService } from "../services/voice.service.js";
 import { checkinService } from "../services/checkin.service.js";
-import { placeTwilioVoiceCall } from "../providers/notification/real.js";
+import { getTwilioCallStatus, placeTwilioVoiceCall } from "../providers/notification/real.js";
 import { z } from "zod";
 
 const router = Router();
@@ -90,6 +90,15 @@ router.post(
   asyncHandler(async (req: AuthRequest, res) => {
     const { toPhone, message } = req.body as { toPhone: string; message: string };
     const result = await placeTwilioVoiceCall(toPhone, message);
+    res.json(result);
+  })
+);
+
+router.get(
+  "/call-status/:callSid",
+  authenticate,
+  asyncHandler(async (req: AuthRequest, res) => {
+    const result = await getTwilioCallStatus(String(req.params.callSid));
     res.json(result);
   })
 );

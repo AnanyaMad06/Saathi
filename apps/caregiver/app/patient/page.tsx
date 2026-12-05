@@ -93,7 +93,12 @@ export default function PatientDemoPage() {
   const [secondsLeft, setSecondsLeft] = useState(SLOT_SECONDS);
   const [incomingBuzz, setIncomingBuzz] = useState(false);
   const [missedCount, setMissedCount] = useState(0);
-  const [emergencyCallActive, setEmergencyCallActive] = useState<string | null>(null);
+  const [emergencyCallState, setEmergencyCallState] = useState<{
+    kind: "initiated" | "failed";
+    message: string;
+    callSid?: string;
+    status?: string;
+  } | null>(null);
   const [notifPermission, setNotifPermission] = useState<string>("default");
   const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
 
@@ -201,27 +206,71 @@ export default function PatientDemoPage() {
   }
 
   async function triggerEmergencyPhoneCall(callMessage: string) {
-    playRingTone(true);
-    setEmergencyCallActive(callMessage);
-    sendPushNotification("Saathi Emergency Call", callMessage);
-    speak(`Emergency alert. Calling ${session?.name || "Sarla Chavan"}'s son at 8 3 6 9 5 7 5 3 8 8 now.`);
-    log(`Emergency phone call (${EMERGENCY_PHONE_DISPLAY}) + caregiver alert triggered`);
-    if (session) {
-      try {
-        await runDemoScenario("patient_requests_help", session.patientId, session.token);
-        const callRes = await patientCall.emergencyCall(
-          session.token,
-          EMERGENCY_PHONE,
-          `Urgent Saathi alert for ${session.name}. ${callMessage}`
-        );
-        if (callRes.ok) {
-          log(`Twilio real phone call placed (SID: ${callRes.callSid})`);
-        } else if (callRes.error) {
-          setError(callRes.error);
-        }
-      } catch {
-        // UI call alert remains visible even if network retries
+    if (!session) {
+      setEmergencyCallState({
+        kind: "failed",
+        message: "CALL FAILED — Not signed in.",
+      });
+      return;
+    }
+
+    try {
+      await runDemoScenario("patient_requests_help", session.patientId, session.token);
+      const callRes = await patientCall.emergencyCall(
+        session.token,
+        EMERGENCY_PHONE,
+        `Urgent Saathi alert for ${session.name}. ${callMessage}`
+      );
+      if (callRes.ok && callRes.callSid) {
+        playRingTone(true);
+        setEmergencyCallState({
+          kind: "initiated",
+          message: callMessage,
+          callSid: callRes.callSid,
+          status: callRes.status || "queued",
+        });
+        sendPushNotification("Saathi Call Initiated", `Calling ${EMERGENCY_PHONE_DISPLAY} (SID: ${callRes.callSid})`);
+        speak(`Emergency call initiated to ${session.name}'s son.`);
+        log(`Twilio CALL INITIATED (SID: ${callRes.callSid})`);
+
+        // Poll Twilio call progress for up to 20s
+        const sid = callRes.callSid;
+        let polls = 0;
+        const pollTimer = setInterval(async () => {
+          polls += 1;
+          try {
+            const st = await patientCall.callStatus(session.token, sid);
+            if (st.ok && st.status) {
+              setEmergencyCallState((prev) =>
+                prev && prev.callSid === sid ? { ...prev, status: st.status } : prev
+              );
+              if (["completed", "failed", "busy", "no-answer", "canceled"].includes(st.status)) {
+                clearInterval(pollTimer);
+                log(`Twilio call status: ${st.status}`);
+              }
+            }
+          } catch {
+            // ignore transient poll errors
+          }
+          if (polls >= 10) clearInterval(pollTimer);
+        }, 2000);
+      } else {
+        const errMsg = callRes.error || "Twilio did not return a Call SID.";
+        setEmergencyCallState({
+          kind: "failed",
+          message: errMsg,
+        });
+        setError(`CALL FAILED: ${errMsg}`);
+        log(`Twilio CALL FAILED: ${errMsg}`);
       }
+    } catch (err) {
+      const errMsg = err instanceof Error ? err.message : "Emergency call request failed.";
+      setEmergencyCallState({
+        kind: "failed",
+        message: errMsg,
+      });
+      setError(`CALL FAILED: ${errMsg}`);
+      log(`Twilio CALL FAILED: ${errMsg}`);
     }
   }
 
@@ -424,11 +473,11 @@ export default function PatientDemoPage() {
         </div>
       </div>
 
-      {emergencyCallActive && (
+      {emergencyCallState && (
         <div
           className="card"
           style={{
-            background: "#7f1d1d",
+            background: emergencyCallState.kind === "initiated" ? "#0f766e" : "#7f1d1d",
             color: "#fff",
             marginBottom: 16,
             display: "flex",
@@ -440,24 +489,31 @@ export default function PatientDemoPage() {
           <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
             <PhoneCall size={22} />
             <div>
-              <strong>REAL-TIME EMERGENCY CALL RINGING</strong>
-              <div style={{ fontSize: 13, opacity: 0.92 }}>{emergencyCallActive}</div>
+              <strong>
+                {emergencyCallState.kind === "initiated"
+                  ? `CALL INITIATED (${emergencyCallState.status || "queued"})`
+                  : "CALL FAILED"}
+              </strong>
+              <div style={{ fontSize: 13, opacity: 0.92 }}>
+                {emergencyCallState.message}
+                {emergencyCallState.callSid ? ` · SID: ${emergencyCallState.callSid}` : ""}
+              </div>
             </div>
           </div>
           <div style={{ display: "flex", gap: 8, flexShrink: 0 }}>
             <a
               href={`tel:${EMERGENCY_PHONE}`}
               className="btn btn-sm"
-              style={{ background: "#fff", color: "#7f1d1d" }}
+              style={{ background: "#fff", color: "#0f172a" }}
             >
               <PhoneCall size={14} /> Dial {EMERGENCY_PHONE_DISPLAY}
             </a>
             <button
               type="button"
               className="btn btn-sm"
-              onClick={() => setEmergencyCallActive(null)}
+              onClick={() => setEmergencyCallState(null)}
             >
-              <PhoneOff size={14} /> End Call
+              <PhoneOff size={14} /> Dismiss
             </button>
           </div>
         </div>

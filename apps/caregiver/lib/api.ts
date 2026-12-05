@@ -221,9 +221,14 @@ export const patientCall = {
       token
     ),
   emergencyCall: (token: string, toPhone: string, message: string) =>
-    patientRequest<{ ok: boolean; callSid?: string; error?: string }>(
+    patientRequest<{ ok: boolean; callSid?: string; status?: string; error?: string }>(
       "/api/v1/voice/emergency-call",
       token,
       { method: "POST", body: { toPhone, message } }
+    ),
+  callStatus: (token: string, callSid: string) =>
+    patientRequest<{ ok: boolean; status?: string; error?: string }>(
+      `/api/v1/voice/call-status/${encodeURIComponent(callSid)}`,
+      token
     ),
 };
